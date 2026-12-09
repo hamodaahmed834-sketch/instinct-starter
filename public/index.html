@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Instinct starter</title>
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; max-width: 680px; margin: 48px auto; padding: 0 20px; color: #1a1a1a; }
+  h1 { font-size: 22px; }
+  .card { border: 1px solid #e3e3e3; border-radius: 10px; padding: 16px; margin: 16px 0; }
+  li { margin: 6px 0; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  button { padding: 8px 14px; border: 0; border-radius: 6px; background: #1a1a1a; color: #fff; cursor: pointer; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>Instinct starter</h1>
+  <p class="muted">Static page on Netlify, data in Neon Postgres, one Gemini call per load.</p>
+
+  <div class="card">
+    <strong>Gemini says</strong>
+    <p id="gemini">loading...</p>
+  </div>
+
+  <div class="card">
+    <strong>Entries in Postgres</strong>
+    <ul id="entries"></ul>
+    <form id="add">
+      <input id="text" placeholder="Write an entry" maxlength="500" />
+      <button type="submit">Save</button>
+    </form>
+  </div>
+
+<script>
+async function load() {
+  const res = await fetch('/.netlify/functions/api', { cache: 'no-store' });
+  const data = await res.json();
+  const g = document.getElementById('gemini');
+  const list = document.getElementById('entries');
+  if (data.error) { g.textContent = 'Error: ' + data.error; return; }
+  g.textContent = data.gemini || '(no answer)';
+  list.innerHTML = '';
+  for (const row of data.entries || []) {
+    const li = document.createElement('li');
+    li.textContent = row.body + '  (' + new Date(row.created_at).toLocaleString() + ')';
+    list.appendChild(li);
+  }
+}
+document.getElementById('add').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('text');
+  if (!input.value.trim()) return;
+  await fetch('/.netlify/functions/api', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: input.value })
+  });
+  input.value = '';
+  load();
+});
+load();
+</script>
+</body>
+</html>
